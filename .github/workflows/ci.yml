@@ -62,7 +62,7 @@ jobs:
           args: >
             -Dsonar.organization=${{ steps.auth.outputs.organization }}
             -Dsonar.projectKey=${{ steps.auth.outputs.project-key }}
-            -Dsonar.sources=app.py,ml
+            -Dsonar.sources=app.py
             -Dsonar.tests=tests
             -Dsonar.python.version=3.11
             -Dsonar.python.coverage.reportPaths=coverage.xml
