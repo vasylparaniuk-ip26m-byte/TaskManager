@@ -1,0 +1,11 @@
+metric,value,unit,source,note
+initial_tests_passed,10,tests,Task 3,All tests passed
+test_coverage,88,percent,Task 3,Coverage report
+repeated_test_runs,10,runs,Task 3,All 10 runs successful
+flaky_failures,0,failures,Task 3,No intermittent failures observed
+time_to_feedback,1.0473408,seconds,Task 3,PowerShell Measure-Command
+tests_failed_with_injected_bug,2,tests,Task 4,Both affected by the same SQL defect
+tests_passed_with_injected_bug,8,tests,Task 4,Intentional defect reproduction
+tests_passed_after_fix,10,tests,Task 4,All tests passed after correction
+commit_count,N/A,commits,Not collected,No verified commit history available
+code_review_delay,N/A,hours,Not collected,No verified review timestamps available
