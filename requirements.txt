@@ -1,2 +1,6 @@
 Flask
 pytest
+pytest-cov
+pandas
+numpy
+scikit-learn
