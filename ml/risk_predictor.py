@@ -1,8 +1,10 @@
-
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import argparse
+import json
+import sys
 
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import train_test_split
@@ -168,8 +170,8 @@ def train_build_risk_model(data):
 # 4. TEST PRIORITIZATION
 # --------------------------------------------------
 
-def prioritize_tests():
 
+def prioritize_tests():
     tests = [
         ("test_get_empty_tasks", 5, 1),
         ("test_create_task", 5, 0),
@@ -186,12 +188,7 @@ def prioritize_tests():
     results = []
 
     for name, criticality, incident_flag in tests:
-
-        # Weighted prioritization score
-        priority_score = (
-            criticality * 0.65
-            + incident_flag * 0.35
-        )
+        priority_score = criticality * 0.65 + incident_flag * 0.35
 
         results.append({
             "test": name,
@@ -215,9 +212,90 @@ def prioritize_tests():
         )
 
     print(
-        "\nNote: the two incident flags refer to tests affected "
+        "\nNote: incident flags refer to tests affected "
         "by the same intentionally introduced SQL defect."
     )
+
+    return results
+
+
+def run_ci_analysis(model, scenario_name):
+    """
+    Run a controlled CI demonstration scenario.
+    Scenario values are illustrative, not live repository metrics.
+    """
+
+    scenarios = {
+        "low": {
+            "commits_last_7d": 2,
+            "review_delay_hours": 1,
+            "previous_test_failures": 0,
+            "changed_files": 2,
+            "coverage_percent": 90
+        },
+        "high": {
+            "commits_last_7d": 15,
+            "review_delay_hours": 30,
+            "previous_test_failures": 4,
+            "changed_files": 12,
+            "coverage_percent": 65
+        }
+    }
+
+    scenario = pd.DataFrame([scenarios[scenario_name]])
+    failure_probability = float(model.predict_proba(scenario)[0][1])
+
+    if failure_probability >= 0.60:
+        risk_level = "HIGH"
+    elif failure_probability >= 0.30:
+        risk_level = "MEDIUM"
+    else:
+        risk_level = "LOW"
+
+    test_priorities = prioritize_tests()
+
+    # Select tests with a priority score of at least 3.25.
+    selected_tests = [
+        item["test"]
+        for item in test_priorities
+        if item["priority_score"] >= 3.25
+    ]
+
+    REPORTS_DIR.mkdir(exist_ok=True)
+
+    decision = {
+        "scenario": scenario_name,
+        "scenario_is_synthetic": True,
+        "failure_probability": round(failure_probability, 4),
+        "risk_level": risk_level,
+        "selected_tests": selected_tests,
+        "selection_method": "weighted priority score >= 3.25",
+        "total_tests": len(test_priorities),
+        "selected_test_count": len(selected_tests),
+        "skipped_test_count": len(test_priorities) - len(selected_tests)
+    }
+
+    output_path = REPORTS_DIR / "ml_ci_decision.json"
+    output_path.write_text(
+        json.dumps(decision, indent=2),
+        encoding="utf-8"
+    )
+
+    print("\n[CI DECISION]")
+    print("--------------------------------")
+    print(f"Scenario: {scenario_name}")
+    print(f"Failure probability: {failure_probability:.2%}")
+    print(f"Risk level: {risk_level}")
+    print(f"Selected tests: {len(selected_tests)} / {len(test_priorities)}")
+    print(f"Decision report: {output_path}")
+
+    if risk_level == "HIGH":
+        print("CI BLOCKED: high build risk detected.")
+        return 1
+
+    print("CI PASSED: risk is below the HIGH threshold.")
+    return 0
+
 
 
 # --------------------------------------------------
@@ -359,20 +437,34 @@ def save_project_metrics():
 # 7. MAIN
 # --------------------------------------------------
 
+
 def main():
+    parser = argparse.ArgumentParser(
+        description="Task Manager ML decision support"
+    )
+
+    parser.add_argument(
+        "--ci-scenario",
+        choices=["low", "high"],
+        help="Run a controlled CI risk-gate scenario"
+    )
+
+    args = parser.parse_args()
 
     print("=" * 50)
     print("TASK MANAGER - ML DECISION SUPPORT")
     print("=" * 50)
 
     dataset = generate_dataset()
+    model = train_build_risk_model(dataset)
 
-    train_build_risk_model(dataset)
+    if args.ci_scenario:
+        exit_code = run_ci_analysis(model, args.ci_scenario)
+        save_project_metrics()
+        sys.exit(exit_code)
 
     prioritize_tests()
-
     detect_hotspots()
-
     save_project_metrics()
 
     print("\n" + "=" * 50)
@@ -382,3 +474,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
